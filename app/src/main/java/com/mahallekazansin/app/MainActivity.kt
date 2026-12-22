@@ -6,12 +6,16 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -142,36 +146,88 @@ fun OfferCard(shop: String, name: String, old: String, price: String, detail: St
 
 @Composable
 fun GameScreen(won: Boolean, onWon: (Boolean) -> Unit, adDone: Boolean, onAdDone: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text("🎮 Oyun alanı", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
-        Spacer(Modifier.height(20.dp))
-        Card(colors = CardDefaults.cardColors(containerColor = Cream)) {
-            Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text("🎡", fontSize = 76.sp)
-                Text("Çarkıfelek", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = Forest)
-                Text("Günün kampanyalarından birini kazanma şansını dene.", color = Color.DarkGray)
-                Spacer(Modifier.height(16.dp))
-                if (!won) {
-                    Button(onClick = { onWon(true) }, colors = ButtonDefaults.buttonColors(containerColor = Green)) {
-                        Text("ÇARKI ÇEVİR")
-                    }
-                } else {
-                    Text("🎉 Tebrikler! 100 TL yerine 80 TL kahve menüsü fırsatı kazandın.", fontWeight = FontWeight.Bold, color = Green)
-                    Spacer(Modifier.height(12.dp))
-                    if (!adDone) {
-                        Button(onClick = { onAdDone(true) }, colors = ButtonDefaults.buttonColors(containerColor = Forest)) {
-                            Text("Reklamı izle ve kuponu aç")
+    val symbols = remember { mutableStateListOf("☕", "🍔", "🎁", "⭐", "☕", "🍔", "🎁", "⭐").apply { shuffle() } }
+    val matched = remember { mutableStateListOf<Int>() }
+    var first by remember { mutableIntStateOf(-1) }
+    var second by remember { mutableIntStateOf(-1) }
+    var moves by remember { mutableIntStateOf(0) }
+
+    LaunchedEffect(first, second) {
+        if (first >= 0 && second >= 0) {
+            delay(650)
+            if (symbols[first] == symbols[second]) {
+                if (first !in matched) matched.add(first)
+                if (second !in matched) matched.add(second)
+                if (matched.size == symbols.size) onWon(true)
+            }
+            first = -1
+            second = -1
+        }
+    }
+
+    Column(modifier.fillMaxSize().padding(16.dp)) {
+        Text("🎮 Oyun alanı", fontSize = 26.sp, fontWeight = FontWeight.ExtraBold, color = Forest)
+        Text("Hafıza Ustası • Aynı sembolleri eşleştir, kampanya hakkı kazan.", color = Color.Gray, fontSize = 13.sp)
+        Spacer(Modifier.height(12.dp))
+        Card(colors = CardDefaults.cardColors(containerColor = Forest), shape = RoundedCornerShape(22.dp)) {
+            Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                Text("ÖDÜLÜNÜ KAZAN", color = Gold, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Text("4 çifti bul, indirim kuponunu aç!", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(8.dp))
+                Text("Hamle: " + moves + "     Eşleşme: " + (matched.size / 2) + "/4", color = Gold, fontWeight = FontWeight.Bold)
+            }
+        }
+        Spacer(Modifier.height(14.dp))
+        if (!won) {
+            LazyVerticalGrid(columns = GridCells.Fixed(4), modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                itemsIndexed(symbols) { index, symbol ->
+                    val revealed = index == first || index == second || index in matched
+                    Card(
+                        modifier = Modifier.aspectRatio(0.82f).clickable(enabled = !revealed && second == -1) {
+                            if (first == -1) first = index else {
+                                second = index
+                                moves++
+                            }
+                        },
+                        colors = CardDefaults.cardColors(containerColor = if (revealed) Color.White else if (index % 2 == 0) Purple else Green),
+                        shape = RoundedCornerShape(16.dp),
+                        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+                    ) {
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Text(if (revealed) symbol else "?", fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, color = if (revealed) Forest else Color.White)
                         }
-                        Text("Demo: Gerçek reklam ağı henüz bağlanmadı.", fontSize = 11.sp, color = Color.Gray)
-                    } else {
-                        Text("Kuponun hazır! Ödüller sekmesinden görüntüleyebilirsin.", color = Green)
                     }
                 }
             }
+            Text("Kartlara dokunarak iki aynı sembolü bul.", color = Color.Gray, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+        } else {
+            Card(colors = CardDefaults.cardColors(containerColor = Color(0xFFE5F7EC)), shape = RoundedCornerShape(20.dp)) {
+                Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text("🎉🏆🎉", fontSize = 48.sp)
+                    Text("Harika! Oyunu tamamladın.", fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, color = Forest)
+                    Text("100 TL yerine 80 TL kahve menüsü kampanyası için hakkı kazandın.", color = Forest)
+                    Spacer(Modifier.height(12.dp))
+                    if (!adDone) {
+                        Button(onClick = { onAdDone(true) }, colors = ButtonDefaults.buttonColors(containerColor = Green)) {
+                            Text("Reklamı izle ve kuponu aç")
+                        }
+                        Text("Demo: gerçek reklam ağı henüz bağlı değil.", fontSize = 10.sp, color = Color.Gray)
+                    } else {
+                        Text("Kuponun hazır! Ödüller sekmesinden görüntüleyebilirsin.", color = Green, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(onClick = {
+                matched.clear()
+                first = -1
+                second = -1
+                moves = 0
+                onWon(false)
+                onAdDone(false)
+                symbols.shuffle()
+            }) { Text("Yeniden oyna") }
         }
-        Spacer(Modifier.height(18.dp))
-        Text("Hafıza oyunu", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Forest)
-        Text("Bir sonraki geliştirmede eşleştirme oyunu eklenecek.", color = Color.Gray)
     }
 }
 
